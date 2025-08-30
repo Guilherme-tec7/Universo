@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Universo Interativo</title>
+  <meta name="description" content="Site interativo sobre o Universo, com animação de estrelas, cartões de planetas, curiosidades, linha do tempo e quiz."/>
+  <style>
+    /* =====================
+       Design System
+    ====================== */
+    :root {
+      --bg: #0b0f1a;
+      --bg-soft: #11182a;
+      --card: #0f1526;
+      --txt: #e7ecff;
+      --muted: #9fb0ff;
+      --brand: #6aa8ff;
+      --accent: #9b7bff;
+      --positive: #87f5a2;
+      --warning: #ffd36e;
+      --danger: #ff7b7b;
+      --ring: rgba(154, 126, 255, 0.45);
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+    :root.light {
+      --bg: #f6f8ff;
+      --bg-soft: #ffffff;
+      --card: #ffffff;
+      --txt: #101323;
+      --muted: #4b5d9a;
+      --brand: #2f67ff;
+      --accent: #6a4cff;
+      --positive: #0a9f4e;
+      --warning: #b87000;
+      --danger: #c62828;
+      --ring: rgba(47, 103, 255, 0.25);
+      --shadow: 0 12px 30px rgba(33, 41, 77, 0.10);
+    }
+
+    * { box-sizing: border-box }
+    html { scroll-behavior: smooth }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 70% -10%, #17213f 0%, rgba(23, 33, 63, 0) 60%), var(--bg);
+      color: var(--txt);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Background starfield canvas */
+    #stars {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    }
+
+    /* Layout */
+    .container { width: min(1100px, 92vw); margin: 0 auto; position: relative; z-index: 1; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: saturate(1.2) blur(8px);
+      background: linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.1));
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 0;
+    }
+    .brand { display: flex; gap: 10px; align-items: center; font-weight: 800; letter-spacing: .3px }
+    .brand .logo { width: 36px; height: 36px; border-radius: 50%; background: conic-gradient(from 180deg, var(--brand), var(--accent), #08f7ff, var(--brand)); filter: drop-shadow(0 4px 12px rgba(106,168,255,.35)); }
+
+    .nav a { color: var(--txt); text-decoration: none; opacity: .85; margin: 0 8px; padding: 8px 10px; border-radius: 999px; }
+    .nav a:hover { background: rgba(255,255,255,.06); opacity: 1 }
+
+    .btn { display:inline-flex; align-items:center; gap:10px; padding:10px 14px; border-radius:999px; border:1px solid rgba(255,255,255,0.12); background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); color: var(--txt); cursor:pointer; box-shadow: var(--shadow); }
+    .btn:focus { outline: 3px solid var(--ring) }
+
+    .hero {
+      display:grid; grid-template-columns: 1.2fr 1fr; gap: 36px; align-items:center; padding: 72px 0 40px;
+    }
+    .hero h1 { font-size: clamp(32px, 6vw, 56px); line-height: 1.05; margin: 0 0 16px; }
+    .hero p { color: var(--muted); margin: 0 0 24px; font-size: clamp(16px, 2.5vw, 18px)}
+
+    .callout {
+      display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px;
+    }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+    .card h3 { margin: 0 0 10px; font-size: 18px }
+    .badge { font-size:12px; padding:4px 8px; border-radius:999px; background: rgba(154,126,255,.18); border:1px solid rgba(154,126,255,.28) }
+
+    section { padding: 64px 0 }
+    section h2 { font-size: clamp(24px,4.8vw,34px); margin: 0 0 14px }
+    section p.lead { color: var(--muted); margin-top: 0; }
+
+    /* Grid of planet cards */
+    .grid { display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    @media (max-width: 980px) { .hero { grid-template-columns: 1fr } .grid { grid-template-columns: repeat(2, 1fr) } }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr } .callout { grid-template-columns: 1fr } }
+
+    .planet { position: relative; overflow: hidden; transition: transform .3s ease, box-shadow .3s ease; }
+    .planet:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+    .planet .orb { width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, var(--accent)); filter: blur(.2px) saturate(1.15); box-shadow: 0 10px 20px rgba(155,123,255,.25) }
+    .planet:nth-child(2) .orb { background: radial-gradient(circle at 30% 30%, #fff, #ffb86b) }
+    .planet:nth-child(3) .orb { background: radial-gradient(circle at 30% 30%, #fff, #4dd3ff) }
+    .planet:nth-child(4) .orb { background: radial-gradient(circle at 30% 30%, #fff, #f49ac2) }
+    .planet:nth-child(5) .orb { background: radial-gradient(circle at 30% 30%, #fff, #a2f58a) }
+    .planet:nth-child(6) .orb { background: radial-gradient(circle at 30% 30%, #fff, #ffd36e) }
+    .planet:nth-child(7) .orb { background: radial-gradient(circle at 30% 30%, #fff, #b8b8ff) }
+    .planet:nth-child(8) .orb { background: radial-gradient(circle at 30% 30%, #fff, #7be3ff) }
+    .planet header { display:flex; align-items:center; gap: 12px; background: transparent; border: 0; position: relative; top: 0 }
+    .planet p { color: var(--muted); margin: 8px 0 0 }
+
+    /* Timeline */
+    .timeline { position: relative; margin: 30px 0; }
+    .timeline::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: linear-gradient(var(--brand), var(--accent)); opacity: .65 }
+    .event { position: relative; padding-left: 38px; margin: 18px 0; }
+    .event::before { content: ""; position:absolute; left: 6px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px rgba(106,168,255,.25) }
+    .event h4 { margin: 0 0 6px }
+    .event p { margin: 0; color: var(--muted) }
+
+    /* FAQ */
+    details { background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius); padding: 16px 18px; margin: 10px 0; }
+    summary { cursor: pointer; font-weight: 700 }
+
+    /* Quiz */
+    .quiz form { display: grid; gap: 14px; }
+    .field { background: var(--card); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px; }
+    .quiz button { justify-self: start }
+    .result { font-weight: 800; }
+
+    /* Footer */
+    footer { padding: 42px 0 64px; color: var(--muted); border-top: 1px solid rgba(255,255,255,0.1) }
+    .links { display:flex; gap: 12px; flex-wrap: wrap }
+
+    /* Utility */
+    .pill { display:inline-block; border-radius:999px; padding:6px 10px; font-size: 12px; border:1px solid rgba(255,255,255,.13); background: rgba(255,255,255,.05) }
+    .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,.18)}
+  </style>
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true"></canvas>
+
+  <header>
+    <div class="container nav" role="navigation" aria-label="Navegação principal">
+      <div class="brand"><span class="logo" aria-hidden="true"></span> Universo <span class="pill">interativo</span></div>
+      <nav>
+        <a href="#sobre">Sobre</a>
+        <a href="#planetas">Planetas</a>
+        <a href="#linha-do-tempo">Linha do tempo</a>
+        <a href="#curiosidades">Curiosidades</a>
+        <a href="#quiz">Quiz</a>
+      </nav>
+      <button class="btn" id="themeToggle" aria-pressed="false" aria-label="Alternar tema">🌙 Tema</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" id="sobre">
+      <div>
+        <h1>Explore o <span style="background: linear-gradient(90deg, var(--brand), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent;">Universo</span> — da poeira estelar aos buracos negros</h1>
+        <p>Um guia rápido, bonito e interativo para matar a curiosidade cósmica. Role a página, brinque com o quiz e descubra fatos incríveis sobre o espaço.</p>
+        <div class="callout">
+          <div class="card">
+            <h3>☄️ Origem</h3>
+            <p>O Universo observável surgiu há ~13,8 bilhões de anos. Galáxias, estrelas e planetas nasceram do colapso gravitacional da matéria.</p>
+          </div>
+          <div class="card">
+            <h3>🔭 Observação</h3>
+            <p>Telescópios como o <strong>James Webb</strong> nos permitem enxergar as primeiras galáxias e as atmosferas de exoplanetas.</p>
+          </div>
+        </div>
+      </div>
+      <div class="card" aria-label="Indicadores rápidos" style="display:grid; gap:14px; align-self:stretch;">
+        <div><span class="badge">Velocidade da luz</span><h3>≈ 300.000 km/s</h3><p class="muted">Limite cósmico para informação e matéria.</p></div>
+        <div><span class="badge">Galáxias</span><h3>~ 2 trilhões</h3><p class="muted">Estimativa no Universo observável.</p></div>
+        <div><span class="badge">Estrelas</span><h3>10²²–10²⁴</h3><p class="muted">Mais do que grãos de areia da Terra!</p></div>
+      </div>
+    </section>
+
+    <section id="planetas">
+      <h2>Planetas do Sistema Solar</h2>
+      <p class="lead">Conheça rapidamente a vizinhança da nossa estrela.</p>
+      <div class="grid">
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Mercúrio</h3><p>O menor e mais rápido — um ano dura 88 dias.</p></div></header>
+        </article>
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Vênus</h3><p>Atmosfera densa: efeito estufa extremo e 460°C.</p></div></header>
+        </article>
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Terra</h3><p>Lar da vida (até onde sabemos!).</p></div></header>
+        </article>
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Marte</h3><p>O “planeta vermelho” com calotas polares.</p></div></header>
+        </article>
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Júpiter</h3><p>Gigante gasoso com a Grande Mancha Vermelha.</p></div></header>
+        </article>
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Saturno</h3><p>Famoso por seus anéis deslumbrantes.</p></div></header>
+        </article>
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Urano</h3><p>Gira “de lado”; estações extremas.</p></div></header>
+        </article>
+        <article class="card planet">
+          <header><div class="orb" aria-hidden="true"></div><div><h3>Netuno</h3><p>Ventos supersônicos e coloração azul.</p></div></header>
+        </article>
+      </div>
+    </section>
+
+    <section id="linha-do-tempo">
+      <h2>Linha do tempo cósmica (mini)</h2>
+      <p class="lead">Alguns marcos desde o Big Bang até nós.</p>
+      <div class="timeline">
+        <div class="event">
+          <h4>0 → Big Bang</h4>
+          <p>Início do espaço-tempo e expansão; surgem partículas elementares.</p>
+        </div>
+        <div class="event">
+          <h4>380 mil anos</h4>
+          <p>Formação dos átomos de hidrogênio e hélio; CMB preenche o cosmos.</p>
+        </div>
+        <div class="event">
+          <h4>100–500 milhões de anos</h4>
+          <p>Primeiras estrelas e galáxias iluminam o Universo.</p>
+        </div>
+        <div class="event">
+          <h4>9,2 bilhões de anos</h4>
+          <p>Surge o Sistema Solar; a Terra tem ~4,5 bilhões de anos.</p>
+        </div>
+        <div class="event">
+          <h4>13,8 bilhões de anos</h4>
+          <p>Nós, humanos, tentando entender tudo isso ✨</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="curiosidades">
+      <h2>Curiosidades rápidas</h2>
+      <p class="lead">Pequenas doses de ciência para compartilhar.</p>
+      <details>
+        <summary>⭐ O Sol é uma estrela comum?</summary>
+        <p>Sim. É uma anã amarela (tipo G2V), mais brilhante que ~85% das estrelas, mas ainda comum na Via Láctea.</p>
+      </details>
+      <details>
+        <summary>🕳️ Buracos negros “sugam” tudo?</summary>
+        <p>Não como um aspirador. A gravidade é igual à de qualquer objeto com a mesma massa. Se o Sol virasse um buraco negro (sem mudar de massa), a Terra continuaria orbitando.</p>
+      </details>
+      <details>
+        <summary>🌍 Quanto eu pesaria em outros planetas?</summary>
+        <div class="card" style="margin-top:10px">
+          <label for="peso">Seu peso na Terra (kg):</label>
+          <input id="peso" class="field" type="number" placeholder="Ex.: 70" min="1" step="0.1" />
+          <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px">
+            <button class="btn" data-g="0.38">Marte</button>
+            <button class="btn" data-g="2.34">Júpiter</button>
+            <button class="btn" data-g="0.91">Vênus</button>
+            <button class="btn" data-g="1.06">Saturno</button>
+          </div>
+          <p id="pesoOut" class="result" style="margin-top:10px"></p>
+        </div>
+      </details>
+    </section>
+
+    <section id="quiz" class="quiz">
+      <h2>Quiz espacial</h2>
+      <p class="lead">Teste seus conhecimentos (3 perguntas).</p>
+      <form id="quizForm" novalidate>
+        <div class="field">
+          <label><strong>1)</strong> Qual planeta é conhecido pelos anéis mais visíveis?</label>
+          <div>
+            <label><input type="radio" name="q1" value="jup"/> Júpiter</label><br>
+            <label><input type="radio" name="q1" value="sat"/> Saturno</label><br>
+            <label><input type="radio" name="q1" value="mer"/> Mercúrio</label>
+          </div>
+        </div>
+        <div class="field">
+          <label><strong>2)</strong> A Via Láctea é um(a) …</label>
+          <div>
+            <label><input type="radio" name="q2" value="gal"/> Galáxia</label><br>
+            <label><input type="radio" name="q2" value="est"/> Estrela</label><br>
+            <label><input type="radio" name="q2" value="pla"/> Planeta</label>
+          </div>
+        </div>
+        <div class="field">
+          <label><strong>3)</strong> Qual é a velocidade aproximada da luz no vácuo?</label>
+          <div>
+            <label><input type="radio" name="q3" value="3e8"/> 300.000 km/s</label><br>
+            <label><input type="radio" name="q3" value="1e5"/> 100.000 km/s</label><br>
+            <label><input type="radio" name="q3" value="1e7"/> 10.000.000 km/s</label>
+          </div>
+        </div>
+        <button class="btn" type="submit">Conferir ✅</button>
+        <p id="quizOut" class="result"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="container">
+    <div class="links">
+      <span class="pill">Feito com HTML • CSS • JS</span>
+      <span class="pill">Acessível: <span class="kbd">Tab</span> + <span class="kbd">Enter</span></span>
+      <span class="pill">Tema claro/escuro</span>
+    </div>
+  </footer>
+
+  <script>
+    // =====================
+    // Tema claro/escuro
+    // =====================
+    const html = document.documentElement;
+    const toggle = document.getElementById('themeToggle');
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') html.classList.add('light');
+    toggle.setAttribute('aria-pressed', html.classList.contains('light'));
+    toggle.addEventListener('click', () => {
+      html.classList.toggle('light');
+      const isLight = html.classList.contains('light');
+      toggle.setAttribute('aria-pressed', isLight);
+      localStorage.setItem('theme', isLight ? 'light' : 'dark');
+    });
+
+    // =====================
+    // Estrelas animadas (Canvas)
+    // =====================
+    const canvas = document.getElementById('stars');
+    const ctx = canvas.getContext('2d');
+    let w, h, stars;
+    const STAR_COUNT = 180;
+
+    function resize() {
+      w = canvas.width = innerWidth * devicePixelRatio;
+      h = canvas.height = innerHeight * devicePixelRatio;
+      stars = Array.from({ length: STAR_COUNT }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        z: Math.random() * 0.7 + 0.3,
+        vx: (Math.random() * 0.2 - 0.1) * devicePixelRatio,
+        vy: (Math.random() * 0.2 - 0.1) * devicePixelRatio,
+        a: Math.random() * 0.6 + 0.2,
+      }));
+    }
+    addEventListener('resize', resize, { passive: true });
+    resize();
+
+    function tick() {
+      ctx.clearRect(0,0,w,h);
+      for (const s of stars) {
+        s.x += s.vx; s.y += s.vy;
+        if (s.x < 0) s.x = w; if (s.x > w) s.x = 0;
+        if (s.y < 0) s.y = h; if (s.y > h) s.y = 0;
+        ctx.globalAlpha = s.a;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.z * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    }
+    tick();
+
+    // =====================
+    // Simulador de peso
+    // =====================
+    const pesoInput = document.getElementById('peso');
+    const pesoOut = document.getElementById('pesoOut');
+    document.querySelectorAll('[data-g]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = parseFloat(pesoInput.value || '');
+        if (!m || m <= 0) { pesoOut.textContent = 'Informe seu peso em kg 😉'; return; }
+        const g = parseFloat(btn.dataset.g);
+        const valor = m * g;
+        pesoOut.textContent = `Você pesaria ~ ${valor.toFixed(1)} kg em ${btn.textContent}.`;
+      });
+    });
+
+    // =====================
+    // Quiz
+    // =====================
+    const quiz = document.getElementById('quizForm');
+    const quizOut = document.getElementById('quizOut');
+    quiz.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const a1 = new FormData(quiz).get('q1');
+      const a2 = new FormData(quiz).get('q2');
+      const a3 = new FormData(quiz).get('q3');
+      let score = 0;
+      if (a1 === 'sat') score++;
+      if (a2 === 'gal') score++;
+      if (a3 === '3e8') score++;
+      const emojis = ['😅', '🙂', '🔥', '🚀'];
+      quizOut.textContent = `Acertos: ${score}/3 ${emojis[score]}`;
+    });
+  </script>
+</body>
+</html>
